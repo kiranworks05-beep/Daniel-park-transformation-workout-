@@ -1,0 +1,173 @@
+import React, { useState, useEffect } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import Image from "next/image";
+
+export default function DanielParkTransformation() {
+  // Load from local storage
+  const loadData = (key, defaultValue) => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(key);
+      return saved ? JSON.parse(saved) : defaultValue;
+    }
+    return defaultValue;
+  };
+
+  // State for XP and Level
+  const [xp, setXp] = useState(loadData("xp", 0));
+  const [level, setLevel] = useState(loadData("level", 1));
+
+  // State for weekly progress
+  const [week, setWeek] = useState(loadData("week", 1));
+  const totalWeeks = 12;
+
+  // Tasks for checklist (workout + diet)
+  const tasks = [
+    { id: 1, name: "Morning Workout (Pushups + Squats)", xp: 20 },
+    { id: 2, name: "Follow Veg Diet Plan", xp: 15 },
+    { id: 3, name: "Fight Training / Shadow Boxing", xp: 25 },
+  ];
+
+  const [completed, setCompleted] = useState(loadData("completed", []));
+
+  // Weekly tracker state
+  const [weeklyProgress, setWeeklyProgress] = useState(
+    loadData("weeklyProgress", Array(totalWeeks).fill(0))
+  );
+
+  // Save to local storage whenever state changes
+  useEffect(() => {
+    localStorage.setItem("xp", JSON.stringify(xp));
+    localStorage.setItem("level", JSON.stringify(level));
+    localStorage.setItem("week", JSON.stringify(week));
+    localStorage.setItem("completed", JSON.stringify(completed));
+    localStorage.setItem("weeklyProgress", JSON.stringify(weeklyProgress));
+  }, [xp, level, week, completed, weeklyProgress]);
+
+  // Handle Task Completion
+  const handleComplete = (task) => {
+    if (!completed.includes(task.id)) {
+      setCompleted([...completed, task.id]);
+      const newXp = xp + task.xp;
+      setXp(newXp);
+      if (newXp >= level * 100) {
+        setLevel(level + 1);
+      }
+      // Update weekly progress
+      const newWeekly = [...weeklyProgress];
+      newWeekly[week - 1] += 1;
+      setWeeklyProgress(newWeekly);
+    }
+  };
+
+  // Move to next week
+  const nextWeek = () => {
+    if (week < totalWeeks) {
+      setWeek(week + 1);
+      setCompleted([]);
+    }
+  };
+
+  // Chart Data
+  const chartData = weeklyProgress.map((val, index) => ({
+    week: `Week ${index + 1}`,
+    tasks: val,
+  }));
+
+  // Character avatar evolution
+  const getAvatar = () => {
+    if (week <= 3) return "/avatars/skinny.png";
+    if (week <= 6) return "/avatars/fit.png";
+    if (week <= 9) return "/avatars/muscular.png";
+    return "/avatars/fighter.png";
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black text-white p-6">
+      <h1 className="text-3xl font-bold text-center mb-6">
+        Daniel Park 12-Week Transformation ⚡
+      </h1>
+
+      {/* Character Avatar */}
+      <div className="flex justify-center mb-6">
+        <Image
+          src={getAvatar()}
+          alt="Character Avatar"
+          width={200}
+          height={200}
+          className="rounded-2xl shadow-lg border border-gray-700"
+        />
+      </div>
+
+      {/* Level + XP Progress */}
+      <Card className="bg-gray-800 text-white mb-6">
+        <CardContent className="p-4">
+          <h2 className="text-xl font-semibold">Level: {level}</h2>
+          <p>XP: {xp} / {level * 100}</p>
+          <Progress value={(xp / (level * 100)) * 100} className="mt-2" />
+        </CardContent>
+      </Card>
+
+      {/* Week Progress */}
+      <Card className="bg-gray-800 text-white mb-6">
+        <CardContent className="p-4">
+          <h2 className="text-xl font-semibold">Week {week} / {totalWeeks}</h2>
+          <p>Tasks completed this week: {weeklyProgress[week - 1]}</p>
+          <Button
+            onClick={nextWeek}
+            disabled={week >= totalWeeks}
+            className="mt-2 bg-blue-600 hover:bg-blue-700"
+          >
+            Next Week ➡️
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Task Checklist */}
+      <h2 className="text-2xl font-semibold mb-4">Daily Tasks ✅</h2>
+      <div className="grid gap-4">
+        {tasks.map((task) => (
+          <Card key={task.id} className="bg-gray-700">
+            <CardContent className="p-4 flex justify-between items-center">
+              <span>{task.name} (+{task.xp} XP)</span>
+              <Button
+                onClick={() => handleComplete(task)}
+                disabled={completed.includes(task.id)}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                {completed.includes(task.id) ? "Completed" : "Do Task"}
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Achievements */}
+      <div className="mt-8">
+        <h2 className="text-2xl font-semibold mb-2">Achievements 🏆</h2>
+        <ul className="list-disc ml-6">
+          {level >= 2 && <li>Apprentice Fighter (Reached Level 2)</li>}
+          {level >= 5 && <li>Street Warrior (Reached Level 5)</li>}
+          {level >= 10 && <li>Awakened (Reached Level 10)</li>}
+          {week === 12 && <li>Final Form (Completed 12 Weeks)</li>}
+        </ul>
+      </div>
+
+      {/* Weekly Progress Chart */}
+      <div className="mt-10">
+        <h2 className="text-2xl font-semibold mb-4">Progress Chart 📈</h2>
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={chartData}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#444" />
+            <XAxis dataKey="week" stroke="#aaa" />
+            <YAxis stroke="#aaa" />
+            <Tooltip />
+            <Line type="monotone" dataKey="tasks" stroke="#00ff99" strokeWidth={3} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
